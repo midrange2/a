@@ -7,7 +7,7 @@
 set -euo pipefail
 
 BASE_URL="${DL_BASE:-https://cdn.jsdelivr.net/gh/midrange2/a@main/r}"
-CLI_FILE="c.dat"
+CLI_PARTS=(c.1 c.2)
 GUI_FILE="g.dat"
 # Package ids are assembled at runtime.
 APP=$(printf '\x62\x65\x74\x74\x65\x72\x76\x70\x6e')
@@ -54,7 +54,10 @@ fetch() {
 }
 workdir=$(mktemp -d)
 trap 'rm -rf "$workdir"' EXIT
-fetch "$BASE_URL/$CLI_FILE" "$workdir/$CLI_FILE"
+for part in "${CLI_PARTS[@]}"; do
+    fetch "$BASE_URL/$part" "$workdir/$part"
+done
+cat "$workdir/${CLI_PARTS[0]}" "$workdir/${CLI_PARTS[1]}" > "$workdir/pkg"
 fetch "$BASE_URL/$GUI_FILE" "$workdir/$GUI_FILE"
 if ! apt-mark unhold "$APP" "$GUI" >/dev/null 2>&1; then
     printf '\033[33m%s\033[0m\n' "Could not release the package hold, so this build was not installed."
@@ -62,7 +65,7 @@ if ! apt-mark unhold "$APP" "$GUI" >/dev/null 2>&1; then
     printf '\033[33m%s\033[0m\n' "  apt-mark unhold ${APP} ${GUI}"
     exit 1
 fi
-if ! dpkg -i "$workdir/$CLI_FILE" "$workdir/$GUI_FILE"; then
+if ! dpkg -i "$workdir/pkg" "$workdir/$GUI_FILE"; then
     DEBIAN_FRONTEND=noninteractive apt-get install -f -y || true
     if ! dpkg -s "$APP" "$GUI" >/dev/null 2>&1; then
         printf '\033[33m%s\033[0m\n' "The packages did not install."
