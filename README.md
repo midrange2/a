@@ -1,1 +1,1 @@
-static
+Static files.
